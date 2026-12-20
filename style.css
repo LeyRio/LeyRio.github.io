@@ -534,3 +534,10 @@ main#content{width:100%;padding-inline:max(6.5%,(100% - 1090px)/2);overflow-x:cl
  .photoDots button[aria-pressed=true]:before{width:11px}
  .frame .enlarge{width:21px;height:22px;bottom:5px;right:5px;font-size:14px}
 }
+#viewer.photoView.lakeView{width:min(92vw,54dvh)}
+#viewer.photoView.lakeView #stage img{aspect-ratio:1280/1707}
+.frame img[src$="portrait-lake.jpg"]{object-position:center top}
+@media(max-width:395px){
+ .photoDots button{width:17px}
+ .photoDots button[aria-pressed=true]:before{width:9px}
+}

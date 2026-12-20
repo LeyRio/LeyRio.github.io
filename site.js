@@ -49,8 +49,9 @@ function setMotion(){
 }
 $('motion').onclick=()=>{motion=!motion;localStorage.setItem('motion',motion?'on':'off');setMotion()}
 reduced.addEventListener('change',()=>{motion=!reduced.matches&&localStorage.getItem('motion')!=='off';setMotion()})
-const portraits=['assets/portrait-red.png','assets/portrait.png']
+const portraits=['assets/portrait-red.png','assets/portrait.png','assets/portrait-lake.jpg']
 let currentPortrait=0
+const nextPortrait=()=>(currentPortrait+1)%portraits.length
 function portrait(){
  const photo=document.querySelector('figure')
  photo.querySelector('.frame').onclick=()=>openMedia(-1,false)
@@ -211,6 +212,7 @@ function openMedia(i,video){
  }else{
   const img=new Image()
   dialog.classList.toggle('cutoutView',i<0&&currentPortrait===0)
+  dialog.classList.toggle('lakeView',i<0&&currentPortrait===2)
   img.src=i<0?portraits[currentPortrait]:'assets/papers/'+i+'.png'
   img.alt=$('caption').textContent
   stage.append(img)
@@ -401,7 +403,7 @@ function heroMotion(){
   fx(stars,[photoOnly?{opacity:1,transform:'scale(1) rotate(-360deg)'}:{opacity:0,transform:'scale(.22) rotate(-35deg)'},{opacity:1,transform:'scale(1.22) rotate(4deg)',offset:.65},{opacity:1,transform:'none'}],1850)
   if(photoOnly){
    swapTimer=setTimeout(()=>{
-    if(motion&&figure.isConnected&&!$('viewer').open&&!document.hidden)showPortrait(1-currentPortrait)
+    if(motion&&figure.isConnected&&!$('viewer').open&&!document.hidden)showPortrait(nextPortrait())
    },440)
    fx(dots,[{opacity:1},{opacity:0,offset:.18},{opacity:0,offset:.66},{opacity:1}],1610)
    fx(find('.frame'),[
@@ -437,7 +439,7 @@ function heroMotion(){
    rect.top+rect.height*.15<document.querySelector('header').offsetHeight||rect.bottom-rect.height*.15>innerHeight||
    figure.querySelector(':focus-visible')||(matchMedia('(hover:hover)').matches&&figure.matches(':hover'))
   if(blocked||!picture.complete||!picture.naturalWidth)idleSeconds=0
-  else if(++idleSeconds>=9&&images[1-currentPortrait].naturalWidth)play(true)
+  else if(++idleSeconds>=5&&images[nextPortrait()].naturalWidth)play(true)
  },1000)
  if(firstVisit&&scrollY<innerHeight&&!location.hash)play()
  firstVisit=false
@@ -605,7 +607,7 @@ function photoMotion(reverse=false){
  if(!motion||!img||!dialog.classList.contains('photoView'))return
  const thumb=document.querySelector('.frame img').getBoundingClientRect()
  const dest=img.getBoundingClientRect()
- const scale=dialog.classList.contains('cutoutView')?thumb.width/dest.width:thumb.height/dest.height
+ const scale=dialog.matches('.cutoutView,.lakeView')?thumb.width/dest.width:thumb.height/dest.height
  const inset=Math.max(0,100*(1-thumb.width/(dest.width*scale)))
  const bottom=Math.max(0,100*(1-thumb.height/(dest.height*scale)))
  const frames=[{transform:`translate(${thumb.left-dest.left}px,${thumb.top-dest.top}px) scale(${scale})`,clipPath:`inset(0 ${inset}% ${bottom}% 0 round 26px)`},
