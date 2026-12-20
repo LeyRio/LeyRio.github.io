@@ -44,7 +44,7 @@ function setMotion(){
  b.title=motion?t('Pause animations','暂停动效'):t('Play animations','开启动效')
  b.setAttribute('aria-label',b.title)
  b.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'+(motion?'<path d="M6 5H10V19H6ZM14 5H18V19H14Z"/>':'<path d="M7 4L20 12L7 20Z"/>')+'</svg>'
- if(!motion){clearTimeout(swapTimer);stopPreviews();document.getAnimations().forEach(a=>a.cancel())}
+ if(!motion){stopPreviews();document.getAnimations().forEach(a=>a.cancel())}
  drawField();resetStory();active()
 }
 $('motion').onclick=()=>{motion=!motion;localStorage.setItem('motion',motion?'on':'off');setMotion()}
@@ -309,7 +309,7 @@ function drawField(){
 }
 window.addEventListener('resize',drawField)
 
-let firstVisit=true,portraitTimer,swapTimer
+let firstVisit=true,portraitTimer
 function heroMotion(){
  const hero=$('about'),figure=hero.querySelector('figure')
  const replay=document.createElement('button')
@@ -345,7 +345,6 @@ function heroMotion(){
   star.style.setProperty('--speed',3+i%5+'s')
   stars.append(star)
  }
- clearTimeout(swapTimer)
  const picture=figure.querySelector('.frame img')
  const images=portraits.map((src,i)=>{
   const next=new Image()
@@ -362,14 +361,7 @@ function heroMotion(){
   const button=document.createElement('button')
   button.setAttribute('aria-label',t('Photo ','照片 ')+(i+1))
   button.setAttribute('aria-pressed',i===currentPortrait)
-  button.onclick=()=>{
-   if(currentPortrait===i)return
-   idleSeconds=0
-   clearTimeout(swapTimer)
-   effects.forEach(a=>a.cancel())
-   showPortrait(i)
-   if(motion)picture.animate([{opacity:.35},{opacity:1}],{duration:300})
-  }
+  button.onclick=()=>changePhoto(i)
   dots.append(button)
   return button
  })
@@ -379,54 +371,105 @@ function heroMotion(){
   picture.classList.toggle('cutout',i===0)
   choices.forEach((button,j)=>button.setAttribute('aria-pressed',i===j))
  }
- let effects=[],idleSeconds=0
- function play(photoOnly=false){
-  clearTimeout(swapTimer)
+ // Keep a copy of the outgoing portrait until the new one has been revealed.
+ const frame=picture.parentElement
+ const find=s=>hero.querySelector(s)
+ let effects=[],idleSeconds=0,request=0
+ function clearEffects(){
+  effects.forEach(a=>a.cancel())
+  effects=[]
+  frame.querySelectorAll('.transitionLayer').forEach(el=>el.remove())
+ }
+ function fx(el,keys,duration,delay=0,easing='cubic-bezier(.19,.74,.22,1)'){
+  const animation=el.animate(keys,{duration,delay,easing,fill:'backwards'})
+  effects.push(animation)
+  return animation
+ }
+ function layer(kind,behind=false){
+  const el=document.createElement('span')
+  el.className='transitionLayer '+kind
+  el.setAttribute('aria-hidden','true')
+  if(behind)picture.before(el)
+  else picture.after(el)
+  return el
+ }
+ function temporary(el,keys,duration,delay=0,easing='ease-in-out'){
+  const animation=fx(el,keys,duration,delay,easing)
+  animation.finished.then(()=>el.remove(),()=>el.remove())
+ }
+ async function changePhoto(index){
+  const token=++request
+  idleSeconds=0
+  try{await images[index].decode()}catch{if(!images[index].naturalWidth)return}
+  if(token!==request||!figure.isConnected||$('viewer').open)return
+  clearEffects()
+  const previous=currentPortrait
+  showPortrait(index)
+  if(motion)entrance(index,previous)
+ }
+ function entrance(index,previous){
+  const switching=previous!==undefined
+  const ease='cubic-bezier(.42,0,.18,1)'
+  // Use the same crop as the live image, including the transparent portrait's backing.
+  function outgoing(behind){
+   const el=layer('outgoing',behind)
+   el.style.backgroundImage='url("'+portraits[previous]+'")'+(previous===0?',var(--portrait-paper)':'')
+   el.style.backgroundPosition=previous===1?'left center':'center top'
+   return el
+  }
+  const turn=[-360,48,-24][index]
+  fx(ring,[{opacity:switching?1:0,transform:'rotate('+turn+'deg) scale('+(switching?1:.45)+')'},
+   {opacity:1,transform:'rotate(6deg) scale(1.1)',offset:.72},{opacity:1,transform:'none'}],1660)
+  fx(stars,[{opacity:0,transform:'scale(.55) rotate('+turn/2+'deg)'},{opacity:1,transform:'scale(1.2) rotate(4deg)',offset:.6},{opacity:1,transform:'none'}],1660)
+  if(!switching)fx(dots,[{opacity:0},{opacity:1}],400,970)
+  if(index===0){
+   // Open from a line of light, with the subject settling into focus.
+   if(switching)temporary(outgoing(true),[{opacity:1},{opacity:.9,offset:.72},{opacity:0}],1090)
+   else fx(frame,[{clipPath:'inset(49.6% 50% round 20px)',opacity:0,transform:'rotate(-5deg)'},
+    {clipPath:'inset(49.5% 0% round 20px)',opacity:1,transform:'rotate(-3deg)',offset:.22},
+    {clipPath:'inset(0% round 18px)',opacity:1,transform:'rotate(1.4deg)',offset:.78},
+    {clipPath:'inset(-18% round 18px)',opacity:1,transform:'none'}],1280,180,ease)
+   fx(picture,[{clipPath:'inset(50% 0)',transform:'scale(1.16)',filter:'brightness(1.7) blur(5px)'},
+    {clipPath:'inset(0% 0)',transform:'scale(1.035)',filter:'brightness(1.03) blur(0)',offset:.76},
+    {clipPath:'inset(0% 0)',transform:'none',filter:'none'}],1350,switching?0:210,ease)
+   for(const direction of [-1,1])temporary(layer('apertureEdge'),[
+    {opacity:0,transform:'scaleX(.15)'},{opacity:1,offset:.24},
+    {opacity:0,transform:'translateY('+direction*50+'%) scaleX(1.05)'}],930,switching?0:240,ease)
+  }else if(index===1){
+   // Five staggered shutters slide up in the colours of the event lights.
+   for(let n=0;n<5;n++){
+    const left=n*20,right=80-left
+    const shutter=switching?outgoing(false):layer('shutter')
+    const mask='inset(0 '+right+'% 0 '+left+'%)'
+    temporary(shutter,[{clipPath:mask},{clipPath:'inset(0 '+right+'% 100% '+left+'%)'}],760,n*93,ease)
+    const edge=layer('shutterEdge')
+    edge.style.left=left+'%'
+    temporary(edge,[{transform:'translateY(100%)'},{transform:'translateY(-2%)'}],760,n*93,ease)
+   }
+   fx(picture,[{transform:'scale(1.15) translateX(-4%)',filter:'brightness(1.35)'},{transform:'none',filter:'none'}],1420,0,ease)
+  }else{
+   // Concentric waves expand from the lake towards the mountain peaks.
+   if(switching)temporary(outgoing(true),[{opacity:1},{opacity:1,offset:.8},{opacity:0}],1250)
+   fx(picture,[{clipPath:'circle(0% at 53% 61%)'},{clipPath:'circle(86% at 53% 61%)'}],1260,0,ease)
+   for(let n=0;n<3;n++)temporary(layer('lakeRipple'),[
+    {opacity:0,transform:'scale(.01)'},{opacity:.95,offset:.22},{opacity:0,transform:'scale(1)'}],1240,n*124,ease)
+   fx(picture,[{transform:'scale(1.09) translateY(2%)'},{transform:'none'}],1750)
+  }
+ }
+ function play(){
+  request++
   idleSeconds=0
   if(!motion)return
-  effects.forEach(a=>a.cancel());effects=[]
-  const fx=(el,keys,duration,delay=0,easing='cubic-bezier(.19,.74,.22,1)')=>{
-   effects.push(el.animate(keys,{duration,delay,easing,fill:'backwards'}))
-  }
-  const find=s=>hero.querySelector(s)
-  if(!photoOnly){
-   fx(find('h1'),[{opacity:0,transform:'translate(-22px,16px) scale(.96)',filter:'blur(9px)'},{opacity:1,transform:'none',filter:'none'}],950)
-   fx(find('h1 i'),[{opacity:0,transform:'translateY(40%) rotate(12deg)'},{opacity:1,transform:'none'}],880,160)
-   fx(find('.ink path'),[{strokeDashoffset:120},{strokeDashoffset:0}],740,550)
-   fx(find('.seal'),[{transform:'rotate(-95deg) scale(.35)'},{transform:'rotate(0) scale(1)'}],1000,280)
-   hero.querySelectorAll('.affiliation,.intro p,#links a').forEach((el,i)=>{
-    fx(el,[{opacity:0,transform:'translateY(18px)',filter:'blur(4px)'},{opacity:1,transform:'none',filter:'none'}],720,260+115*i)
-   })
-   fx(find('#field'),[{opacity:0,clipPath:'inset(0 100% 0 0)'},{opacity:1,clipPath:'inset(0)'}],1700,220)
-  }
-  fx(ring,[photoOnly?{opacity:1,transform:'rotate(-360deg) scale(1)'}:{opacity:0,transform:'rotate(-60deg) scale(.3)'},{opacity:1,transform:'rotate(8deg) scale(1.09)',offset:.72},{transform:'none',opacity:1}],1750)
-  fx(stars,[photoOnly?{opacity:1,transform:'scale(1) rotate(-360deg)'}:{opacity:0,transform:'scale(.22) rotate(-35deg)'},{opacity:1,transform:'scale(1.22) rotate(4deg)',offset:.65},{opacity:1,transform:'none'}],1850)
-  if(photoOnly){
-   swapTimer=setTimeout(()=>{
-    if(motion&&figure.isConnected&&!$('viewer').open&&!document.hidden)showPortrait(nextPortrait())
-   },440)
-   fx(dots,[{opacity:1},{opacity:0,offset:.18},{opacity:0,offset:.66},{opacity:1}],1610)
-   fx(find('.frame'),[
-    {clipPath:'inset(-18% round 18px)',transform:'rotate(0deg)'},
-    {clipPath:'inset(49.5% 0% round 18px)',transform:'rotate(-3deg)',offset:.31},
-    {clipPath:'inset(0% round 18px)',transform:'rotate(1.4deg)',offset:.77},
-    {clipPath:'inset(-18% round 18px)',transform:'rotate(0deg)'}
-   ],1610,0,'ease-in-out')
-   fx(find('.frame img'),[
-    {transform:'scale(1)',filter:'brightness(1)'},
-    {transform:'scale(1.16)',filter:'brightness(1.8)',offset:.3},
-    {transform:'scale(1)',filter:'brightness(1)'}
-   ],1610)
-   return
-  }
-  fx(find('.frame'),[
-   {clipPath:'inset(49.6% 50% round 20px)',opacity:0,transform:'rotate(-5deg)'},
-   {clipPath:'inset(49.5% 0% round 20px)',opacity:1,transform:'rotate(-3deg)',offset:.22},
-   {clipPath:'inset(0% 0% round 18px)',opacity:1,transform:'rotate(1.4deg)',offset:.78},
-   {clipPath:'inset(-18% -18% round 18px)',opacity:1,transform:'rotate(0deg)'}
-  ],1280,180,'cubic-bezier(.32,.1,.21,1)')
-  fx(find('.frame img'),[{transform:'scale(1.23)',filter:'brightness(2) blur(7px)'},{transform:'scale(1)',filter:'brightness(1) blur(0)'}],1400,360)
-  fx(dots,[{opacity:0},{opacity:1}],400,1050)
+  clearEffects()
+  fx(find('h1'),[{opacity:0,transform:'translate(-22px,16px) scale(.96)',filter:'blur(9px)'},{opacity:1,transform:'none',filter:'none'}],950)
+  fx(find('h1 i'),[{opacity:0,transform:'translateY(40%) rotate(12deg)'},{opacity:1,transform:'none'}],880,160)
+  fx(find('.ink path'),[{strokeDashoffset:120},{strokeDashoffset:0}],740,550)
+  fx(find('.seal'),[{transform:'rotate(-95deg) scale(.35)'},{transform:'rotate(0) scale(1)'}],1000,280)
+  hero.querySelectorAll('.affiliation,.intro p,#links a').forEach((el,i)=>{
+   fx(el,[{opacity:0,transform:'translateY(18px)',filter:'blur(4px)'},{opacity:1,transform:'none',filter:'none'}],720,260+115*i)
+  })
+  fx(find('#field'),[{opacity:0,clipPath:'inset(0 100% 0 0)'},{opacity:1,clipPath:'inset(0)'}],1700,220)
+  entrance(currentPortrait)
   fx(find('figcaption'),[{opacity:0,transform:'translateY(-12px)'},{opacity:1,transform:'none'}],600,1020)
   energy=1
   pulses.splice(0,pulses.length,{x:.82,start:performance.now()+700})
@@ -439,7 +482,7 @@ function heroMotion(){
    rect.top+rect.height*.15<document.querySelector('header').offsetHeight||rect.bottom-rect.height*.15>innerHeight||
    figure.querySelector(':focus-visible')||(matchMedia('(hover:hover)').matches&&figure.matches(':hover'))
   if(blocked||!picture.complete||!picture.naturalWidth)idleSeconds=0
-  else if(++idleSeconds>=5&&images[nextPortrait()].naturalWidth)play(true)
+  else if(++idleSeconds>=5&&images[nextPortrait()].naturalWidth)changePhoto(nextPortrait())
  },1000)
  if(firstVisit&&scrollY<innerHeight&&!location.hash)play()
  firstVisit=false
