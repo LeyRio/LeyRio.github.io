@@ -44,14 +44,16 @@ function setMotion(){
  b.title=motion?t('Pause animations','暂停动效'):t('Play animations','开启动效')
  b.setAttribute('aria-label',b.title)
  b.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'+(motion?'<path d="M6 5H10V19H6ZM14 5H18V19H14Z"/>':'<path d="M7 4L20 12L7 20Z"/>')+'</svg>'
- if(!motion){stopPreviews();document.getAnimations().forEach(a=>a.cancel())}
+ if(!motion){clearTimeout(swapTimer);stopPreviews();document.getAnimations().forEach(a=>a.cancel())}
  drawField();resetStory();active()
 }
 $('motion').onclick=()=>{motion=!motion;localStorage.setItem('motion',motion?'on':'off');setMotion()}
 reduced.addEventListener('change',()=>{motion=!reduced.matches&&localStorage.getItem('motion')!=='off';setMotion()})
+const portraits=['assets/portrait-red.png','assets/portrait.png']
+let currentPortrait=0
 function portrait(){
  const photo=document.querySelector('figure')
- photo.querySelector('button').onclick=()=>openMedia(-1,false)
+ photo.querySelector('.frame').onclick=()=>openMedia(-1,false)
  photo.onpointermove=e=>{
   if(!motion||e.pointerType!=='mouse')return
   const r=photo.getBoundingClientRect()
@@ -96,7 +98,7 @@ function render(){
  <p>${t('In 2018, I joined the College of Computer Science and Technology at Zhejiang University. After earning my bachelor’s degree in Computer Science and Technology in 2022, I began a master’s program in Software Engineering at Zhejiang University. In 2024, I transferred directly into the Ph.D. program in Artificial Intelligence.','2018 年，我进入浙江大学计算机科学与技术学院学习。2022 年，我获得计算机科学与技术学士学位，随后留在浙大攻读软件工程硕士。2024 年，我通过硕转博继续在浙大攻读人工智能博士学位。')}</p>
  <p class="focus">${t('I work on <a href="#research">controllable generation</a> and <a href="#research">video creation agents</a>. I want creators to be able to place objects in a scene, time individual sounds and guide how an agent edits a sequence of shots.','我研究<a href="#research">可控生成</a>与<a href="#research">视频创作 Agent</a>。我希望创作者能精确安排画面中的物体，指定每个声音的时间与音色，也能指导 Agent 挑选和编排镜头。')}</p>
  <div id="links">${links}</div></div>
- <figure><button class="frame" aria-label="${t('View full photo','查看完整照片')}"><img src="assets/portrait.png" alt="You Li 李右"><span class="enlarge" aria-hidden="true">⤢</span></button>
+ <figure><button class="frame" aria-label="${t('View full photo','查看完整照片')}"><img src="${portraits[currentPortrait]}" class="${currentPortrait===0?'cutout':''}" alt="You Li 李右" fetchpriority="high"><span class="enlarge" aria-hidden="true">⤢</span></button>
  <figcaption>${icon('pin')}${t('Hangzhou, China','中国 · 杭州')}</figcaption></figure>
  </section>
  ${research()}
@@ -208,7 +210,8 @@ function openMedia(i,video){
   controls.append(note)
  }else{
   const img=new Image()
-  img.src=i<0?'assets/portrait.png':'assets/papers/'+i+'.png'
+  dialog.classList.toggle('cutoutView',i<0&&currentPortrait===0)
+  img.src=i<0?portraits[currentPortrait]:'assets/papers/'+i+'.png'
   img.alt=$('caption').textContent
   stage.append(img)
   if(i<0){img.onclick=closeViewer;photoMotion()}
@@ -304,7 +307,7 @@ function drawField(){
 }
 window.addEventListener('resize',drawField)
 
-let firstVisit=true,portraitTimer
+let firstVisit=true,portraitTimer,swapTimer
 function heroMotion(){
  const hero=$('about'),figure=hero.querySelector('figure')
  const replay=document.createElement('button')
@@ -340,8 +343,39 @@ function heroMotion(){
   star.style.setProperty('--speed',3+i%5+'s')
   stars.append(star)
  }
+ clearTimeout(swapTimer)
+ const picture=figure.querySelector('.frame img')
+ const preload=new Image()
+ preload.src=portraits[1-currentPortrait]
+ const dots=document.createElement('div')
+ dots.className='photoDots'
+ dots.setAttribute('role','group')
+ dots.setAttribute('aria-label',t('Choose a portrait','切换照片'))
+ figure.querySelector('.frame').after(dots)
+ const choices=portraits.map((src,i)=>{
+  const button=document.createElement('button')
+  button.setAttribute('aria-label',t('Photo ','照片 ')+(i+1))
+  button.setAttribute('aria-pressed',i===currentPortrait)
+  button.onclick=()=>{
+   if(currentPortrait===i)return
+   idleSeconds=0
+   clearTimeout(swapTimer)
+   effects.forEach(a=>a.cancel())
+   showPortrait(i)
+   if(motion)picture.animate([{opacity:.35},{opacity:1}],{duration:300})
+  }
+  dots.append(button)
+  return button
+ })
+ function showPortrait(i){
+  currentPortrait=i
+  picture.src=portraits[i]
+  picture.classList.toggle('cutout',i===0)
+  choices.forEach((button,j)=>button.setAttribute('aria-pressed',i===j))
+ }
  let effects=[],idleSeconds=0
  function play(photoOnly=false){
+  clearTimeout(swapTimer)
   idleSeconds=0
   if(!motion)return
   effects.forEach(a=>a.cancel());effects=[]
@@ -362,6 +396,10 @@ function heroMotion(){
   fx(ring,[photoOnly?{opacity:1,transform:'rotate(-360deg) scale(1)'}:{opacity:0,transform:'rotate(-60deg) scale(.3)'},{opacity:1,transform:'rotate(8deg) scale(1.09)',offset:.72},{transform:'none',opacity:1}],1750)
   fx(stars,[photoOnly?{opacity:1,transform:'scale(1) rotate(-360deg)'}:{opacity:0,transform:'scale(.22) rotate(-35deg)'},{opacity:1,transform:'scale(1.22) rotate(4deg)',offset:.65},{opacity:1,transform:'none'}],1850)
   if(photoOnly){
+   swapTimer=setTimeout(()=>{
+    if(motion&&figure.isConnected&&!$('viewer').open&&!document.hidden)showPortrait(1-currentPortrait)
+   },440)
+   fx(dots,[{opacity:1},{opacity:0,offset:.18},{opacity:0,offset:.66},{opacity:1}],1610)
    fx(find('.frame'),[
     {clipPath:'inset(-18% round 18px)',transform:'rotate(0deg)'},
     {clipPath:'inset(49.5% 0% round 18px)',transform:'rotate(-3deg)',offset:.31},
@@ -382,6 +420,7 @@ function heroMotion(){
    {clipPath:'inset(-18% -18% round 18px)',opacity:1,transform:'rotate(0deg)'}
   ],1280,180,'cubic-bezier(.32,.1,.21,1)')
   fx(find('.frame img'),[{transform:'scale(1.23)',filter:'brightness(2) blur(7px)'},{transform:'scale(1)',filter:'brightness(1) blur(0)'}],1400,360)
+  fx(dots,[{opacity:0},{opacity:1}],400,1050)
   fx(find('figcaption'),[{opacity:0,transform:'translateY(-12px)'},{opacity:1,transform:'none'}],600,1020)
   energy=1
   pulses.splice(0,pulses.length,{x:.82,start:performance.now()+700})
@@ -562,9 +601,10 @@ function photoMotion(reverse=false){
  if(!motion||!img||!dialog.classList.contains('photoView'))return
  const thumb=document.querySelector('.frame img').getBoundingClientRect()
  const dest=img.getBoundingClientRect()
- const scale=thumb.height/dest.height
+ const scale=dialog.classList.contains('cutoutView')?thumb.width/dest.width:thumb.height/dest.height
  const inset=Math.max(0,100*(1-thumb.width/(dest.width*scale)))
- const frames=[{transform:`translate(${thumb.left-dest.left}px,${thumb.top-dest.top}px) scale(${scale})`,clipPath:`inset(0 ${inset}% 0 0 round 26px)`},
+ const bottom=Math.max(0,100*(1-thumb.height/(dest.height*scale)))
+ const frames=[{transform:`translate(${thumb.left-dest.left}px,${thumb.top-dest.top}px) scale(${scale})`,clipPath:`inset(0 ${inset}% ${bottom}% 0 round 26px)`},
   {transform:'translate(0px,0px) scale(1)',clipPath:'inset(0 0% 0 0 round 12px)'}]
  return img.animate(reverse?frames.reverse():frames,{duration:reverse?390:650,easing:'cubic-bezier(.22,.78,.21,1)',fill:'both'})
 }

@@ -513,3 +513,24 @@ main#content{width:100%;padding-inline:max(6.5%,(100% - 1090px)/2);overflow-x:cl
  .moving .replay{flex:none;width:24px;height:24px}
 }
 @media(max-width:360px){figcaption{font-size:9px}}
+
+/* The transparent portrait is framed from the top, keeping the full head visible. */
+.frame:has(.cutout),#viewer.photoView.cutoutView #stage img{
+ background:radial-gradient(ellipse at 62% 24%,#fffaf0 0%,transparent 55%),linear-gradient(145deg,#cde7f8,#e2f2fb 53%,#a7cbe5)
+}
+.frame img.cutout{object-position:center top}
+#viewer.photoView.cutoutView{width:min(92vw,45.43dvh)}
+#viewer.photoView.cutoutView #stage img{aspect-ratio:807/1279}
+.photoDots{position:absolute;top:0;left:0;width:100%;aspect-ratio:.78;display:flex;align-items:end;padding:0 0 15px 15px;pointer-events:none}
+.photoDots button{pointer-events:auto;width:26px;height:26px;display:grid;place-items:center;background:#153550a6}
+.photoDots button:first-child{border-radius:20px 0 0 20px}
+.photoDots button:last-child{border-radius:0 20px 20px 0}
+.photoDots button:before{content:"";width:6px;height:6px;border-radius:9px;background:#ffffff85}
+.photoDots button[aria-pressed=true]:before{width:15px;background:white}
+.moving .photoDots button:before{transition:width .3s,background .3s}
+@media(max-width:780px){
+ .photoDots{padding:0 0 7px 6px}
+ .photoDots button{width:21px;height:22px}
+ .photoDots button[aria-pressed=true]:before{width:11px}
+ .frame .enlarge{width:21px;height:22px;bottom:5px;right:5px;font-size:14px}
+}
