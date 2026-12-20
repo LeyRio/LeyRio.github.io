@@ -93,7 +93,7 @@ function render(){
  <div class="intro"><h1>You <i>Li</i> <small>李右</small></h1>
  <div class="affiliation">${seal}<div class="role">${t('Ph.D. student in Artificial Intelligence','人工智能博士研究生')} <span>·</span> <a href="${zh?'https://www.zju.edu.cn/':'https://www.zju.edu.cn/english/'}">${t('Zhejiang University','浙江大学')}</a></div></div>
  <p>${t('I started programming in middle school. In high school, I won first prize in the 2016 Shandong Provincial Olympiad in Informatics.','我从初中开始接触编程，高中时获得了 2016 年山东省信息学奥林匹克竞赛一等奖。')}</p>
- <p>${t('In 2018, I joined the College of Computer Science and Technology at Zhejiang University. I earned my bachelor’s degree in Computer Science and Technology in 2022 and my master’s in Software Engineering in 2024. I’m now pursuing a Ph.D. in Artificial Intelligence at Zhejiang University.','2018 年，我进入浙江大学计算机科学与技术学院学习，2022 年获得计算机科学与技术学士学位，2024 年获得软件工程硕士学位。目前，我在浙江大学攻读人工智能博士学位。')}</p>
+ <p>${t('In 2018, I joined the College of Computer Science and Technology at Zhejiang University. After earning my bachelor’s degree in Computer Science and Technology in 2022, I began a master’s program in Software Engineering at Zhejiang University. In 2024, I transferred directly into the Ph.D. program in Artificial Intelligence.','2018 年，我进入浙江大学计算机科学与技术学院学习。2022 年，我获得计算机科学与技术学士学位，随后留在浙大攻读软件工程硕士。2024 年，我通过硕转博继续在浙大攻读人工智能博士学位。')}</p>
  <p class="focus">${t('I work on <a href="#research">controllable generation</a> and <a href="#research">video creation agents</a>. I want creators to be able to place objects in a scene, time individual sounds and guide how an agent edits a sequence of shots.','我研究<a href="#research">可控生成</a>与<a href="#research">视频创作 Agent</a>。我希望创作者能精确安排画面中的物体，指定每个声音的时间与音色，也能指导 Agent 挑选和编排镜头。')}</p>
  <div id="links">${links}</div></div>
  <figure><button class="frame" aria-label="${t('View full photo','查看完整照片')}"><img src="assets/portrait.png" alt="You Li 李右"><span class="enlarge" aria-hidden="true">⤢</span></button>
@@ -120,7 +120,7 @@ function render(){
  <h2 class="edu">${t('Education','教育经历')}</h2>
  <a class="school" href="https://www.zju.edu.cn/xxbs/list.htm">${seal}<span>${t('Zhejiang University','浙江大学')}<small>求是创新</small></span></a>
  ${row(t('2024–now','2024 至今'),t('Ph.D. student in Artificial Intelligence','人工智能博士在读'))}
- ${row('2022–2024',t('M.S. in Software Engineering','软件工程硕士'))}
+ ${row('2022–2024',t('Master’s studies in Software Engineering (transferred to the Ph.D. program)','软件工程硕士阶段（硕转博）'))}
  ${row('2018–2022',t('B.E. in Computer Science and Technology','计算机科学与技术学士'))}</section>
  <section id="honors"><h2>${labels[5]}</h2>
  ${row('2024, 2025',t('Outstanding Graduate Student, College of Computer Science and Technology','浙江大学计算机学院优秀研究生（连续两学年）'))}
