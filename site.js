@@ -345,8 +345,12 @@ function heroMotion(){
  }
  clearTimeout(swapTimer)
  const picture=figure.querySelector('.frame img')
- const preload=new Image()
- preload.src=portraits[1-currentPortrait]
+ const images=portraits.map((src,i)=>{
+  const next=new Image()
+  next.fetchPriority=i===currentPortrait?'high':'low'
+  next.src=src
+  return next
+ })
  const dots=document.createElement('div')
  dots.className='photoDots'
  dots.setAttribute('role','group')
@@ -432,8 +436,8 @@ function heroMotion(){
   const blocked=!motion||document.hidden||$('viewer').open||
    rect.top+rect.height*.15<document.querySelector('header').offsetHeight||rect.bottom-rect.height*.15>innerHeight||
    figure.querySelector(':focus-visible')||(matchMedia('(hover:hover)').matches&&figure.matches(':hover'))
-  if(blocked)idleSeconds=0
-  else if(++idleSeconds>=9)play(true)
+  if(blocked||!picture.complete||!picture.naturalWidth)idleSeconds=0
+  else if(++idleSeconds>=9&&images[1-currentPortrait].naturalWidth)play(true)
  },1000)
  if(firstVisit&&scrollY<innerHeight&&!location.hash)play()
  firstVisit=false
